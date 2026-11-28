@@ -13,6 +13,9 @@ from playwright.sync_api import TimeoutError
 
 from wa.text import parse_clock, parse_pre_plain
 
+from .downloads import save_download
+from .files import parse_label, safe_name
+
 EXPAND_JS = """
 () => {
   const hits = [...document.querySelectorAll('#main span, #main div, #main [role="button"]')]
@@ -189,10 +192,29 @@ def save_one(page, msg: Message, folder: Path) -> Path | None:
             path = folder / f"{stamp}-{_slug(msg.sender)}-{_slug(msg.id)[-8:]}.{ext}"
             path.write_bytes(base64.b64decode(blob["data"]))
         else:
-            with page.expect_download(timeout=15_000) as download:
-                row.locator('[title^="Download"], [aria-label^="Download"]').first.click(timeout=3_000)
-            path = folder / f"{stamp}-{_slug(msg.sender)}-{download.value.suggested_filename}"
-            download.value.save_as(str(path))
+            button = row.locator(
+                '[title^="Download "],[aria-label^="Download "],[title^="View "],[aria-label^="View "]'
+            ).first
+            label = button.get_attribute("title") or button.get_attribute("aria-label") or ""
+            attachment = parse_label(label)
+            if not attachment:
+                raise ValueError("Missing document filename")
+            name, viewer = attachment
+            if viewer:
+                button.click()
+                button = page.get_by_role("button", name="Download", exact=True).first
+            try:
+                path = save_download(
+                    page,
+                    button,
+                    folder,
+                    lambda f: f"{stamp}-{_slug(msg.sender)}-{safe_name(f)}",
+                    expected=name,
+                    direct=not viewer,
+                )
+            finally:
+                if viewer:
+                    page.keyboard.press("Escape")
     except Exception as exc:  # noqa: BLE001 (best effort)
         print(
             f"wa: could not save {msg.media} from {msg.sender} at {msg.when}: {type(exc).__name__}",
