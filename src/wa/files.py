@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .session import chat_page
+from .downloads import save_download
+from .session import WhatsAppError, chat_page
 
 REPO_ROOT = Path.cwd()
 DEFAULT_DAYS = 7
@@ -294,32 +295,28 @@ def _save(page, item: FileItem, folder: Path) -> Path:
     row = page.locator(f'#main [data-id="{item.id.split("#")[0]}"]').first
     try:
         if item.kind == "document":
-            q = '"' + item.name.replace('"', '\\"') + '"'
+            action = "View" if item.viewer else "Download"
+            label = f'{action} "{item.name}"'
+            button = (
+                row.get_by_title(label, exact=True)
+                .or_(row.get_by_role("button", name=label, exact=True))
+                .first
+            )
             if item.viewer:
-                row.locator(f'[title="View {q[1:-1]}"],[aria-label="View {q[1:-1]}"]').first.click()
-                btn = page.locator('[aria-label="Download"]').first
-                btn.wait_for(state="visible", timeout=15_000)
-                with page.expect_download(timeout=60_000) as dl:
-                    btn.click()
-            else:
-                with page.expect_download(timeout=60_000) as dl:
-                    row.locator(
-                        f'[title="Download {q[1:-1]}"],[aria-label="Download {q[1:-1]}"]'
-                    ).first.click()
-            target = folder / item.target_name()
-        else:
-            row.locator('img[src^="blob:"]').last.click()
-            btn = page.locator('[aria-label="Download"]').first
-            btn.wait_for(state="visible", timeout=15_000)
-            with page.expect_download(timeout=60_000) as dl:
-                btn.click()
-            ext = Path(dl.value.suggested_filename).suffix or ".jpg"
-            target = folder / (item.target_name() + ext)
-        dl.value.save_as(target)
-        return target
+                button.click()
+                button = page.get_by_role("button", name="Download", exact=True).first
+            return save_download(
+                page, button, folder, lambda _: item.target_name(), expected=item.name, direct=not item.viewer
+            )
+        row.locator('img[src^="blob:"]').last.click()
+        button = page.locator('[aria-label="Download"]').first
+        return save_download(
+            page, button, folder, lambda name: item.target_name() + (Path(name).suffix or ".jpg")
+        )
     finally:
-        page.keyboard.press("Escape")
-        page.wait_for_timeout(400)
+        if item.viewer or item.kind == "image":
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(400)
 
 
 def run(
@@ -346,7 +343,7 @@ def run(
     known: dict[str, FileItem] = {}
     done: set[str] = set()
     row_ids: set[str] = set()
-    saved = skipped = 0
+    saved = skipped = failed = 0
     with chat_page(group, profile, headless) as page:
         # The message list renders a few seconds after the header; wait for its scroller.
         page.wait_for_function(SCROLLER_READY_JS, timeout=60_000)
@@ -373,6 +370,7 @@ def run(
                         saved += 1
                         print(f"saved {path.name}", flush=True)
                     except Exception as e:  # noqa: BLE001
+                        failed += 1
                         print(f"couldn't save {it.name or it.id}: {str(e).splitlines()[0]}")
             dates = [it.day for it in known.values() if it.day]
             # Dividers count too: stop once we've scrolled past `since`.
@@ -387,4 +385,6 @@ def run(
     items = sorted((it for it in known.values() if wanted(it)), key=sort_key)
     if download:
         print(f"{saved} saved, {skipped} already in {folder}")
+        if failed:
+            raise WhatsAppError(f"{failed} attachment download(s) failed")
     return items
