@@ -7,6 +7,7 @@ import unicodedata
 from .browser import session_page
 from .session import WhatsAppError as BaseError
 from .session import profile_path
+from .text import inside_word
 
 ZWSP = "\u200b"
 log = logging.getLogger(__name__)
@@ -502,8 +503,16 @@ def _strip_markup(line: str) -> str:
     after it is text the thread shows, one WITHOUT is emphasis the thread eats.
     Dropping both — which stripping '_' wholesale did — turned an escaped
     'new_<ZWSP>url' into 'new<ZWSP>url' and stopped it matching the rendered row.
+
+    An underscore between two word characters is also text: WhatsApp italicises
+    only at word edges, so API_TOKEN renders as typed. Stripping it made the probe
+    'APITOKEN', which no row contains, and a delivered chunk was reported unsent.
     """
-    return "".join(ch for i, ch in enumerate(line) if ch not in "*_~`" or line[i + 1 : i + 2] == ZWSP)
+    return "".join(
+        ch
+        for i, ch in enumerate(line)
+        if ch not in "*_~`" or line[i + 1 : i + 2] == ZWSP or (ch == "_" and inside_word(line, i))
+    )
 
 
 def _match_probe(chunk: str) -> str:

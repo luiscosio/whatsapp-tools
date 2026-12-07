@@ -54,6 +54,7 @@ def test_match_probe_drops_markup_emoji_and_bullets():
         == "una línea suficientemente larga para ser"
     )
     assert match_probe("🔴") == ""
+    assert match_probe("_Rotate EXAMPLE_API_TOKEN today_") == "Rotate EXAMPLE_API_TOKEN today"
 
 
 def test_chunk_text_short_and_empty():
