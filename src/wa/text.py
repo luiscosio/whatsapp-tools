@@ -81,8 +81,16 @@ def md_to_whatsapp(text: str) -> str:
     return "\n".join(out).strip("\n")
 
 
+def inside_word(line: str, i: int) -> bool:
+    """True when line[i] sits between two letters or digits, as in snake_case."""
+    return 0 < i < len(line) - 1 and line[i - 1].isalnum() and line[i + 1].isalnum()
+
+
 def strip_markup(line: str) -> str:
-    return re.sub(r"[*_~`]", "", line)
+    """Drop the delimiters WhatsApp consumes. An underscore inside a word is text."""
+    return "".join(
+        ch for i, ch in enumerate(line) if ch not in "*_~`" or (ch == "_" and inside_word(line, i))
+    )
 
 
 def match_probe(chunk: str) -> str:

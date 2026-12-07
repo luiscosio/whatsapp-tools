@@ -350,6 +350,17 @@ def test_the_probe_keeps_an_escaped_delimiter_but_drops_an_emphasis_one():
     assert "_" not in wa._match_probe(emphasis)
 
 
+def test_the_probe_keeps_an_underscore_inside_a_word():
+    """WhatsApp italicises only at word edges, so a snake_case name renders as
+    typed. A probe without its underscores matched no row, and a chunk that was
+    delivered got reported as unsent."""
+    probe = wa._match_probe("  🔵 *LOW* Working EXAMPLE_API_TOKEN key in a local file")
+    assert probe.startswith("LOW Working EXAMPLE_API_TOKEN key")
+
+    wrapped = "    _Rotate EXAMPLE_API_TOKEN at the provider_"
+    assert wa._match_probe(wrapped) == "Rotate EXAMPLE_API_TOKEN at the provider"
+
+
 # ── a dead browser's profile lock ──────────────────────────────────────────
 
 
