@@ -10,7 +10,7 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from wa import reader, sender
+from wa import context, reader, sender
 from wa.session import LoggedOut, WhatsAppError, open_chat, open_page, profile_path
 from wa.text import chunk_text, md_to_whatsapp
 
@@ -41,6 +41,11 @@ def _parser() -> argparse.ArgumentParser:
         help="save images and documents under baseline/recovery-evidence/whatsapp/ (best effort)",
     )
     read.add_argument("--max-scrolls", type=int, default=100)
+
+    recent = sub.add_parser(
+        "context", parents=[common], help="read the last five visible messages before drafting"
+    )
+    recent.add_argument("--chat", required=True)
 
     send = sub.add_parser("send", parents=[common], help="send a message file (dry run unless --yes)")
     send.add_argument("--chat", required=True)
@@ -125,6 +130,17 @@ def cmd_read(args) -> int:
     return 0
 
 
+def cmd_context(args) -> int:
+    result = context.recent(args.chat, args.profile, args.headed)
+    for row in result["messages"]:
+        speaker = "You" if row["outgoing"] else row["sender"] or "Participant"
+        print(f"{speaker}: {row['text']}")
+    if not result["messages"]:
+        print("No recent messages visible.")
+    print(result["guidance"], file=sys.stderr)
+    return 0
+
+
 def cmd_send(args) -> int:
     from .media import prepared_media
 
@@ -159,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
             "login": cmd_login,
             "check": cmd_check,
             "read": cmd_read,
+            "context": cmd_context,
             "send": cmd_send,
         }[args.command](args)
     except (WhatsAppError, ValueError, OSError) as exc:

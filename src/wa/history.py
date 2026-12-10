@@ -19,6 +19,13 @@ SYNC_STATE_JS = """() => {
     }
     return '';
 }"""
+SCROLL_TO_LATEST_JS = """() => {
+    const list = [...document.querySelectorAll('#main *')]
+        .filter(e => e.scrollHeight > e.clientHeight + 50 &&
+            getComputedStyle(e).overflowY !== 'visible')
+        .sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+    if (list) list.scrollTop = list.scrollHeight;
+}"""
 SYNC_WAIT_SECONDS = 120
 
 
@@ -31,13 +38,7 @@ def read_messages(*, group, profile=None, since=None, max_scrolls=100, headed=Fa
     stop = "scroll_limit"
     with chat_page(target, profile, not headed) as page:
         deadline = time.monotonic() + SYNC_WAIT_SECONDS
-        page.evaluate("""() => {
-            const list = [...document.querySelectorAll('#main *')]
-                .filter(e => e.scrollHeight > e.clientHeight + 50 &&
-                    getComputedStyle(e).overflowY !== 'visible')
-                .sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
-            if (list) list.scrollTop = list.scrollHeight;
-        }""")
+        page.evaluate(SCROLL_TO_LATEST_JS)
         page.wait_for_timeout(900)
         scrolls = 0
         while scrolls < max_scrolls:

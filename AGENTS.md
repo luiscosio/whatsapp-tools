@@ -8,3 +8,6 @@ from project or tenant configuration. Verify linked status or read a group with 
 in README.md. A live send needs an approved destination and message.
 
 Use `uv tool install git+https://github.com/luiscosio/whatsapp-tools.git@main` in workstation and project setup instructions.
+
+Before drafting a client WhatsApp message, run `inbest-wa context --chat "Exact group title"`.
+Use the recent turns and the writing guidance it returns.

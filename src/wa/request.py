@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
-from . import batch, files, history, recipients, session
+from . import batch, context, files, history, recipients, session
 from .reader import collect
 
 
@@ -52,6 +52,8 @@ def dispatch(request, live=False):
         return {"counts": counts, "detail": detail}
     if not isinstance(group, str) or not group.strip():
         raise ValueError("An exact group title is required")
+    if op == "context":
+        return context.recent(group, profile, headed)
     if op == "group":
         with session.chat_page(group, profile, not headed):
             return True

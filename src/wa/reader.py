@@ -40,7 +40,11 @@ ROWS_JS = """
       return clone.textContent;
     }).join('\\n');
   }
-  const holder = r.querySelector('[data-id]');
+  const holder = r.closest('[data-id]') || r.querySelector('[data-id]');
+  const ownStatus = [...r.querySelectorAll('[aria-label]')].some(e =>
+    !e.closest('.copyable-text, [data-testid*="quoted"]') &&
+    /^(you:|tú:|sent|delivered|read|enviado|entregado|leído)$/i.test(e.getAttribute('aria-label').trim())
+  );
   const doc = r.querySelector('[data-icon^="document"], [data-icon*="pdf"], [data-icon*="xls"]');
   return {
     id: holder ? holder.getAttribute('data-id') : '',
@@ -49,7 +53,8 @@ ROWS_JS = """
     lines: (r.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean),
     image: r.querySelectorAll('img[src^="blob:"]').length,
     document: !!doc,
-    out: !!r.querySelector('.message-out, [data-icon="tail-out"]'),
+    out: ownStatus || !!(r.closest('.message-out') || r.querySelector('.message-out, [data-icon="tail-out"]')
+      || holder?.getAttribute('data-id')?.startsWith('true_')),
   };
 })
 """
